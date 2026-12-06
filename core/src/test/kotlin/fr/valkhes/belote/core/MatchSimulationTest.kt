@@ -109,9 +109,9 @@ class MatchSimulationTest {
     @Test
     fun adaptiveOpponentsLetACasualPlayerWinMostGames() {
         for (mode in Mode.values()) {
-            val rate = simulate(mode, Difficulty.ADAPTIVE, 0.4, 300).winRate()
-            assertTrue("$mode: human wins too rarely: $rate", rate >= 0.6)
-            assertTrue("$mode: human wins too easily: $rate", rate <= 0.85)
+            val rate = simulate(mode, Difficulty.ADAPTIVE, 0.2, 300).winRate()
+            assertTrue("$mode: human wins too rarely: $rate", rate >= 0.7)
+            assertTrue("$mode: human wins too easily: $rate", rate <= 0.93)
         }
     }
 

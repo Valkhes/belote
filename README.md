@@ -24,7 +24,7 @@ go to the others. No other announcements (tierce, carré…). Games to 301, 501 
 The partner always plays its best. In the default "adaptive" level the opponents adjust to the
 score: the further they lead, the more often they make weak or generous plays, and the more the
 deal is chosen, among a few shuffles, to give the human's side good cards. In simulations a
-casual player wins about 3 games out of 4, at four and at three players
+hesitant player (playing well only one card in five) wins about 3 games out of 4, at four and at three players
 (`core/src/test/.../MatchSimulationTest.kt`). Easy, medium and hard levels are in the menu.
 
 ## Code

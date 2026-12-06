@@ -18,7 +18,7 @@ enum class Difficulty {
     fun skill(seat: Seat, match: Match): Double {
         if (match.mode.sameSide(seat, Seat.SOUTH)) return 1.0
         return when (this) {
-            EASY -> 0.25
+            EASY -> 0.15
             MEDIUM -> 0.6
             HARD -> 1.0
             ADAPTIVE -> {
@@ -35,7 +35,7 @@ enum class Difficulty {
      * [match] is null for the first deal of a game.
      */
     fun dealTries(mode: Mode, match: Match?): Int = when (this) {
-        EASY -> 3
+        EASY -> 4
         MEDIUM, HARD -> 1
         ADAPTIVE -> {
             val lead = match?.let { it.bestOpponentScore - it.score(Seat.SOUTH) } ?: 0
@@ -46,15 +46,15 @@ enum class Difficulty {
     }
 
     private companion object {
-        const val DEAL_TRIES_EVEN = 2
+        const val DEAL_TRIES_EVEN = 3
         /** Points the opponents must lead by for one more shuffle to choose from. */
-        const val DEAL_TRIES_SPAN = 80
-        const val DEAL_TRIES_MAX = 6
+        const val DEAL_TRIES_SPAN = 60
+        const val DEAL_TRIES_MAX = 8
 
-        const val ADAPTIVE_BASE = 0.45
+        const val ADAPTIVE_BASE = 0.3
         /** Points of lead that move the skill by 1. */
-        const val ADAPTIVE_SPAN = 250.0
-        const val ADAPTIVE_MIN = 0.1
-        const val ADAPTIVE_MAX = 0.85
+        const val ADAPTIVE_SPAN = 200.0
+        const val ADAPTIVE_MIN = 0.05
+        const val ADAPTIVE_MAX = 0.75
     }
 }

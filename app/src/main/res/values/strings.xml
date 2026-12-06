@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Belote</string>
+
+    <!-- Players -->
+    <string name="name_south">Vous</string>
+    <string name="name_north">Marie</string>
+    <string name="name_east">Paul</string>
+    <string name="name_west">Jeanne</string>
+    <string name="role_partner">partenaire</string>
+    <string name="role_opponent">adversaire</string>
+    <string name="side_us">Nous</string>
+    <string name="side_them">Eux</string>
+    <string name="dealer_chip">donne</string>
+
+    <!-- Suits -->
+    <string name="suit_spades">Pique</string>
+    <string name="suit_hearts">Cœur</string>
+    <string name="suit_diamonds">Carreau</string>
+    <string name="suit_clubs">Trèfle</string>
+
+    <!-- Table -->
+    <string name="table_trump">Atout</string>
+    <string name="table_taken_by">pris par %1$s</string>
+    <string name="target_line">Partie en %1$d points</string>
+    <string name="turned_card">Carte retournée</string>
+    <string name="banner_your_turn_short">À vous !</string>
+    <string name="banner_trump">Atout : %1$s</string>
+    <string name="bubble_pass">Passe</string>
+    <string name="bubble_take">Je prends !</string>
+    <string name="bubble_take_suit">%1$s !</string>
+    <string name="bubble_belote">Belote !</string>
+    <string name="bubble_rebelote">Rebelote !</string>
+
+    <!-- Buttons -->
+    <string name="action_take">Je prends à %1$s</string>
+    <string name="action_take_suit">%1$s</string>
+    <string name="action_pass">Je passe</string>
+    <string name="action_hint">Une idée ?</string>
+    <string name="action_menu">Menu</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_yes">Oui</string>
+    <string name="action_no">Non</string>
+    <string name="action_next_deal">Donne suivante</string>
+
+    <!-- Messages -->
+    <string name="msg_bid_first">Voulez-vous prendre à %1$s ?</string>
+    <string name="msg_bid_second">Personne n\'a pris. Choisissez un autre atout, ou passez.</string>
+    <string name="msg_waiting_bid">%1$s réfléchit…</string>
+    <string name="msg_passed">%1$s passe.</string>
+    <string name="msg_takes">%1$s prend à %2$s !</string>
+    <string name="msg_you_take">Vous prenez à %1$s !</string>
+    <string name="msg_all_passed">Tout le monde a passé : on redistribue les cartes.</string>
+    <string name="msg_your_turn_play">À vous de jouer ! Touchez une carte deux fois, ou faites-la glisser sur le tapis.</string>
+    <string name="msg_your_turn_lead">À vous de commencer le pli ! Touchez une carte deux fois, ou faites-la glisser sur le tapis.</string>
+    <string name="msg_selected">Touchez encore cette carte pour la jouer.</string>
+    <string name="msg_hint_card">Je vous conseille cette carte. Touchez-la encore pour la jouer.</string>
+    <string name="msg_hint_take">Votre jeu est bon : je vous conseille de prendre à %1$s.</string>
+    <string name="msg_hint_pass">Votre jeu est un peu faible : je vous conseille de passer.</string>
+    <string name="msg_waiting_play">%1$s joue…</string>
+    <string name="msg_trick_you">Vous remportez le pli !</string>
+    <string name="msg_trick_partner">%1$s (votre partenaire) remporte le pli !</string>
+    <string name="msg_trick_other">%1$s remporte le pli.</string>
+    <string name="msg_belote">%1$s annonce : %2$s</string>
+    <string name="msg_must_follow">Vous devez jouer du %1$s, la couleur demandée.</string>
+    <string name="msg_must_trump">Vous n\'avez pas de %1$s : vous devez couper avec un atout (%2$s).</string>
+    <string name="msg_must_overtrump">Vous devez jouer un atout plus fort que celui déjà posé.</string>
+    <string name="msg_not_your_turn">Attendez votre tour.</string>
+    <string name="msg_game_over">Partie terminée. Touchez « Menu » pour en commencer une nouvelle.</string>
+
+    <!-- End of a deal -->
+    <string name="deal_made_you">Contrat réussi, bravo !</string>
+    <string name="deal_made_us">Contrat réussi pour votre équipe !</string>
+    <string name="deal_made_other">%1$s a réussi son contrat.</string>
+    <string name="deal_failed_you">Dedans ! Votre contrat a échoué.</string>
+    <string name="deal_failed_us">Dedans ! Le contrat de votre équipe a échoué.</string>
+    <string name="deal_failed_other">%1$s est dedans : son contrat a échoué.</string>
+    <string name="deal_points_line">%1$s : %2$s cette donne, %3$d au total</string>
+    <string name="deal_belote">Belote et rebelote : 20 points pour %1$s.</string>
+    <string name="deal_capot">Capot : %1$s a fait tous les plis !</string>
+
+    <!-- End of the game -->
+    <string name="game_won">Bravo, vous avez gagné la partie !</string>
+    <string name="game_won_team">Bravo, votre équipe a gagné la partie !</string>
+    <string name="game_lost">%1$s gagne la partie cette fois-ci.</string>
+    <string name="game_lost_team">L\'équipe adverse gagne cette fois-ci.</string>
+
+    <!-- Menu -->
+    <string name="menu_title">Menu</string>
+    <string name="menu_new_game">Nouvelle partie</string>
+    <string name="menu_players">Nombre de joueurs</string>
+    <string name="menu_level">Niveau des adversaires</string>
+    <string name="menu_length">Longueur de la partie</string>
+    <string name="menu_rules">Règles du jeu</string>
+    <string name="new_game_confirm">Abandonner la partie en cours et en commencer une nouvelle ?</string>
+    <string name="players_title">Nombre de joueurs</string>
+    <string name="players_four">4 joueurs : vous et Marie contre Paul et Jeanne</string>
+    <string name="players_three">3 joueurs : vous, Paul et Jeanne, chacun pour soi</string>
+    <string name="length_title">Longueur de la partie</string>
+    <string name="length_option">Partie en %1$d points</string>
+    <string name="level_title">Niveau des adversaires</string>
+    <string name="level_adaptive">S\'adapte à mon niveau (conseillé)</string>
+    <string name="level_easy">Facile</string>
+    <string name="level_medium">Moyen</string>
+    <string name="level_hard">Difficile</string>
+    <string name="change_restarts">Ce changement commence une nouvelle partie. Continuer ?</string>
+
+    <plurals name="points">
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
+    </plurals>
+
+    <string name="rules_title">Règles du jeu</string>
+    <!-- Rules: each item is "Title|Body"; "\n" starts a new line in the body. -->
+    <string-array name="rules_four">
+        <item>Les équipes|Vous jouez avec Marie, assise en face de vous, contre Paul et Jeanne. Les points de Marie comptent pour vous.</item>
+    </string-array>
+    <string-array name="rules_three">
+        <item>Chacun pour soi|Vous jouez contre Paul et Jeanne. Chacun reçoit 8 cartes ; les 8 dernières cartes restent de côté et ne sont pas jouées.</item>
+    </string-array>
+    <string-array name="rules_common">
+        <item>Choisir l\'atout|• Chacun reçoit 5 cartes, puis une carte est retournée.\n• Chacun à son tour peut « prendre » : la couleur de cette carte devient l\'atout, et il ramasse la carte.\n• Si personne ne prend, un second tour permet de choisir une autre couleur.\n• Ensuite, les cartes restantes sont distribuées : 8 cartes chacun.</item>
+        <item>Jouer un pli|• Chacun pose une carte à son tour. La plus forte remporte le pli.\n• Il faut jouer la couleur demandée si on en a.\n• Sinon, il faut couper avec un atout (sauf si votre partenaire remporte déjà le pli).\n• Si un atout est déjà posé, il faut en mettre un plus fort si on peut.\n• Les cartes que vous ne pouvez pas jouer sont grisées.</item>
+        <item>L\'ordre des cartes|• À l\'atout : Valet, 9, As, 10, Roi, Dame, 8, 7.\n• Dans les autres couleurs : As, 10, Roi, Dame, Valet, 9, 8, 7.</item>
+        <item>Les points|• À l\'atout : Valet 20, 9 : 14, As 11, 10 : 10, Roi 4, Dame 3.\n• Ailleurs : As 11, 10 : 10, Roi 4, Dame 3, Valet 2.\n• Le dernier pli rapporte 10 points de plus.\n• Le Roi et la Dame d\'atout dans la même main : « Belote, rebelote », 20 points.</item>
+        <item>Le contrat|• Celui qui a pris doit faire au moins autant de points que chacun des autres.\n• Sinon il est « dedans » : ses points vont aux autres.\n• Faire tous les plis, c\'est « capot » : 250 points.</item>
+        <item>Fin de la partie|Le premier à atteindre le nombre de points prévu gagne.</item>
+    </string-array>
+</resources>

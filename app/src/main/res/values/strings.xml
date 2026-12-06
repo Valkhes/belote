@@ -31,6 +31,7 @@
     <string name="bubble_take_suit">%1$s !</string>
     <string name="bubble_belote">Belote !</string>
     <string name="bubble_rebelote">Rebelote !</string>
+    <string name="bubble_thinking">Je réfléchis…</string>
 
     <!-- Buttons -->
     <string name="action_take">Je prends à %1$s</string>
@@ -57,11 +58,12 @@
     <string name="msg_hint_card">Je vous conseille cette carte. Touchez-la encore pour la jouer.</string>
     <string name="msg_hint_take">Votre jeu est bon : je vous conseille de prendre à %1$s.</string>
     <string name="msg_hint_pass">Votre jeu est un peu faible : je vous conseille de passer.</string>
-    <string name="msg_waiting_play">%1$s joue…</string>
+    <string name="msg_waiting_play">C’est à %1$s de jouer…</string>
     <string name="msg_trick_you">Vous remportez le pli !</string>
     <string name="msg_trick_partner">%1$s (votre partenaire) remporte le pli !</string>
     <string name="msg_trick_other">%1$s remporte le pli.</string>
     <string name="msg_belote">%1$s annonce : %2$s</string>
+    <string name="msg_belote_you">Vous annoncez : %1$s</string>
     <string name="msg_must_follow">Vous devez jouer du %1$s, la couleur demandée.</string>
     <string name="msg_must_trump">Vous n\'avez pas de %1$s : vous devez couper avec un atout (%2$s).</string>
     <string name="msg_must_overtrump">Vous devez jouer un atout plus fort que celui déjà posé.</string>

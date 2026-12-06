@@ -23,10 +23,18 @@ class RulesTest {
     @Test
     fun noPartnerAtThreePlayers() {
         val hand = listOf(c(Rank.ACE, Suit.SPADES), c(Rank.SEVEN, trump))
-        // EAST leads, WEST wins: at three players SOUTH must still trump.
-        val t = Trick(Mode.THREE, Seat.EAST, listOf(c(Rank.SEVEN, Suit.CLUBS), c(Rank.ACE, Suit.CLUBS)))
+        // WEST leads, EAST wins: at three players SOUTH must still trump.
+        val t = Trick(Mode.THREE, Seat.WEST, listOf(c(Rank.SEVEN, Suit.CLUBS), c(Rank.ACE, Suit.CLUBS)))
         assertEquals(Seat.SOUTH, t.nextSeat)
         assertEquals(listOf(c(Rank.SEVEN, trump)), PlayRules.legalCards(hand, t, trump))
+    }
+
+    @Test
+    fun playTurnsClockwise() {
+        // Bottom, left, top, right.
+        assertEquals(listOf(Seat.SOUTH, Seat.WEST, Seat.NORTH, Seat.EAST), (0..3).map { Mode.FOUR.after(Seat.SOUTH, it) })
+        assertEquals(Seat.NORTH, Mode.FOUR.partner(Seat.SOUTH))
+        assertEquals(Seat.EAST, Mode.FOUR.side(Seat.WEST))
     }
 
     @Test
@@ -52,7 +60,7 @@ class RulesTest {
     fun mustTrumpWhenOpponentLeads() {
         val hand = listOf(c(Rank.ACE, Suit.SPADES), c(Rank.SEVEN, trump))
         // Led by the player before SOUTH, an opponent.
-        val t = Trick(Mode.FOUR, Seat.WEST, listOf(c(Rank.KING, Suit.CLUBS)))
+        val t = Trick(Mode.FOUR, Seat.EAST, listOf(c(Rank.KING, Suit.CLUBS)))
         assertEquals(listOf(c(Rank.SEVEN, trump)), PlayRules.legalCards(hand, t, trump))
         assertEquals(Constraint.MUST_TRUMP, PlayRules.constraint(c(Rank.ACE, Suit.SPADES), hand, t, trump))
     }
@@ -68,8 +76,9 @@ class RulesTest {
     @Test
     fun mustOvertrumpWhenPossible() {
         val hand = listOf(c(Rank.SEVEN, trump), c(Rank.NINE, trump), c(Rank.ACE, Suit.SPADES))
-        // NORTH leads clubs, EAST follows, WEST (an opponent) trumps with the ace.
-        val t = Trick(Mode.FOUR, Seat.NORTH, listOf(c(Rank.KING, Suit.CLUBS), c(Rank.EIGHT, Suit.CLUBS), c(Rank.ACE, trump)))
+        // WEST leads clubs, NORTH follows, EAST (an opponent) trumps with the ace.
+        val t = Trick(Mode.FOUR, Seat.WEST, listOf(c(Rank.KING, Suit.CLUBS), c(Rank.EIGHT, Suit.CLUBS), c(Rank.ACE, trump)))
+        assertEquals(Seat.SOUTH, t.nextSeat)
         assertEquals(listOf(c(Rank.NINE, trump)), PlayRules.legalCards(hand, t, trump))
         assertEquals(Constraint.MUST_OVERTRUMP, PlayRules.constraint(c(Rank.SEVEN, trump), hand, t, trump))
     }
@@ -77,7 +86,7 @@ class RulesTest {
     @Test
     fun undertrumpWhenUnableToOvertrump() {
         val hand = listOf(c(Rank.SEVEN, trump), c(Rank.ACE, Suit.SPADES))
-        val t = Trick(Mode.FOUR, Seat.NORTH, listOf(c(Rank.KING, Suit.CLUBS), c(Rank.EIGHT, Suit.CLUBS), c(Rank.JACK, trump)))
+        val t = Trick(Mode.FOUR, Seat.WEST, listOf(c(Rank.KING, Suit.CLUBS), c(Rank.EIGHT, Suit.CLUBS), c(Rank.JACK, trump)))
         assertEquals(listOf(c(Rank.SEVEN, trump)), PlayRules.legalCards(hand, t, trump))
     }
 

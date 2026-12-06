@@ -89,5 +89,6 @@ object MatchSerializer {
         )
     }
 
-    private const val VERSION = 1
+    // 2: the game turns clockwise; a game saved turning the other way cannot resume.
+    private const val VERSION = 2
 }

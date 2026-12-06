@@ -9,6 +9,9 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.view.animation.AnimationUtils
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -66,6 +69,7 @@ class TableView(context: Context) : View(context) {
     var listener: Listener? = null
     var state: TableState? = null
         set(value) {
+            animateChange(field, value)
             field = value
             if (value?.hand?.contains(selectedCard) != true) selectedCard = null
             if (value?.playable == null) cancelDrag()
@@ -115,6 +119,19 @@ class TableView(context: Context) : View(context) {
     private var dragCard: Card? = null
     private var dragX = 0f
     private var dragY = 0f
+
+    // Animations, driven by the clock in onDraw.
+    /** A card on its way from its player to the table. */
+    private class Flight(val start: Long, val from: RectF)
+    private val flights = HashMap<Seat, Flight>()
+    /** The trick just won, sliding towards its winner. */
+    private var collected: Map<Seat, Card> = emptyMap()
+    private var collectedBy: Seat? = null
+    private var collectStart = 0L
+    private val ease = DecelerateInterpolator()
+    private val glide = AccelerateDecelerateInterpolator()
+    /** The card the player just dropped: it is already in place, no need to fly. */
+    private var dropped: Card? = null
 
     // ---------------------------------------------------------------- Layout
 
@@ -172,6 +189,83 @@ class TableView(context: Context) : View(context) {
         }
         out.set(x - trickW / 2, y - trickH / 2, x + trickW / 2, y + trickH / 2)
         return tilt
+    }
+
+    // ---------------------------------------------------------------- Animations
+
+    private fun now() = AnimationUtils.currentAnimationTimeMillis()
+
+    /** Starts the flight of each newly played card, and the collection of a trick just won. */
+    private fun animateChange(old: TableState?, new: TableState?) {
+        if (old == null || new == null || width == 0) return
+        for ((seat, card) in new.trick) {
+            if (old.trick[seat] == card) continue
+            if (seat == Seat.SOUTH && card == dropped) continue
+            flights[seat] = Flight(now(), origin(old, seat, card))
+        }
+        dropped = null
+        val winner = old.winningSeat
+        if (winner != null && old.trick.isNotEmpty() && new.trick.none { (seat, card) -> old.trick[seat] == card }) {
+            collected = old.trick
+            collectedBy = winner
+            collectStart = now()
+        }
+        invalidate()
+    }
+
+    /** Where a played card comes from: the player's place, or the card in the human's hand. */
+    private fun origin(old: TableState, seat: Seat, card: Card): RectF {
+        val out = RectF()
+        if (seat == Seat.SOUTH) {
+            val index = old.hand.indexOf(card)
+            if (index >= 0) handCardRect(index, old.hand.size, card, out)
+            else out.set(width / 2f - handCardW / 2, handTop, width / 2f + handCardW / 2, handTop + handCardH)
+            return out
+        }
+        val (cx, cy) = seatPoint(seat)
+        out.set(cx - backW / 2, cy - backH / 2, cx + backW / 2, cy + backH / 2)
+        return out
+    }
+
+    /** The middle of a player's place at the edge of the table. */
+    private fun seatPoint(seat: Seat): Pair<Float, Float> = when (seat) {
+        Seat.NORTH -> width / 2f to fanDepth() / 2
+        Seat.WEST -> fanDepth() / 2 to playArea.centerY()
+        Seat.EAST -> width - fanDepth() / 2 to playArea.centerY()
+        Seat.SOUTH -> width / 2f to handTop + handCardH / 2
+    }
+
+    /** Draws [card] between [from] (t = 0) and [to] (t = 1), turning by up to [tilt]. */
+    private fun drawFlying(canvas: Canvas, card: Card, from: RectF, to: RectF, tilt: Float, t: Float, alpha: Int = 255) {
+        val cx = from.centerX() + (to.centerX() - from.centerX()) * t
+        val cy = from.centerY() + (to.centerY() - from.centerY()) * t
+        val w = from.width() + (to.width() - from.width()) * t
+        val h = from.height() + (to.height() - from.height()) * t
+        val box = RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+        val layer = if (alpha < 255) canvas.saveLayerAlpha(box.left - w, box.top - h, box.right + w, box.bottom + h, alpha) else canvas.save()
+        canvas.rotate(tilt * t, cx, cy)
+        painter.drawFace(canvas, card, box)
+        canvas.restoreToCount(layer)
+    }
+
+    /** The trick just won slides to its winner and fades away. */
+    private fun drawCollected(canvas: Canvas) {
+        val winner = collectedBy ?: return
+        val t = (now() - collectStart) / COLLECT_MS.toFloat()
+        if (t >= 1f) {
+            collected = emptyMap()
+            collectedBy = null
+            return
+        }
+        val k = glide.getInterpolation(t)
+        val (wx, wy) = seatPoint(winner)
+        val target = RectF(wx - trickW * 0.3f, wy - trickH * 0.3f, wx + trickW * 0.3f, wy + trickH * 0.3f)
+        for ((seat, card) in collected) {
+            val tilt = trickSlot(seat, rect)
+            // Drawn from the winner back to the slot: the cards straighten as they leave.
+            drawFlying(canvas, card, target, RectF(rect), tilt, 1 - k, (255 * (1 - k * k)).toInt().coerceIn(0, 255))
+        }
+        postInvalidateOnAnimation()
     }
 
     // ---------------------------------------------------------------- Drawing
@@ -290,8 +384,19 @@ class TableView(context: Context) : View(context) {
             painter.drawFace(canvas, turned, rect, highlight = true)
             text(canvas, s.turnedLabel, cx, rect.bottom + labelText * 1.0f, labelText, Color.WHITE)
         }
+        drawCollected(canvas)
         for ((seat, card) in s.trick) {
             val tilt = trickSlot(seat, rect)
+            val flight = flights[seat]
+            if (flight != null) {
+                val t = (now() - flight.start) / FLY_MS.toFloat()
+                if (t < 1f) {
+                    drawFlying(canvas, card, flight.from, RectF(rect), tilt, ease.getInterpolation(t))
+                    postInvalidateOnAnimation()
+                    continue
+                }
+                flights.remove(seat)
+            }
             canvas.save()
             canvas.rotate(tilt, rect.centerX(), rect.centerY())
             painter.drawFace(canvas, card, rect, highlight = seat == s.winningSeat)
@@ -386,7 +491,10 @@ class TableView(context: Context) : View(context) {
                     dragY = y
                     val play = isOverTable()
                     cancelDrag()
-                    if (play && card != null) listener?.onCardDropped(card)
+                    if (play && card != null) {
+                        dropped = card
+                        listener?.onCardDropped(card)
+                    }
                 } else {
                     val card = touchedCard
                     when {
@@ -449,6 +557,10 @@ class TableView(context: Context) : View(context) {
         /** How far a selected card rises, relative to its height. */
         const val RAISE = 0.22f
         const val GHOST_ALPHA = 200
+        /** A card travelling to the table. */
+        const val FLY_MS = 650L
+        /** A won trick sliding to its winner. */
+        const val COLLECT_MS = 900L
         /** Distance from a fan's pivot to its cards, in card heights. */
         const val FAN_RADIUS = 1.2f
         const val FAN_STEP_DEGREES = 7f

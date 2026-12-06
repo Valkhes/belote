@@ -229,9 +229,11 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
     private fun tableState(match: Match): TableState {
         val round = match.round
         val mode = match.mode
-        val trick = controller.visibleTrick
         val trump = round.trump
+        val trick = controller.visibleTrick
         val humanPlays = controller.isHumanTurn && round.phase == Phase.PLAYING
+        val shownBubbles = HashMap(bubbles)
+        controller.thinkingSeat?.let { shownBubbles[it] = getString(R.string.bubble_thinking) }
         return TableState(
             mode = mode,
             hand = sortHand(round.hand(Seat.SOUTH), trump),
@@ -242,7 +244,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
             turnedCard = if (round.isBidding) round.turnedCard else null,
             names = mode.seats.associateWith { texts.name(it) },
             roles = mode.seats.associateWith { texts.role(it, mode) },
-            bubbles = HashMap(bubbles),
+            bubbles = shownBubbles,
             activeSeat = if (controller.pausedTrick == null && !match.isOver) round.currentSeat else null,
             dealer = round.dealer,
             dealerLabel = getString(R.string.dealer_chip),
@@ -521,7 +523,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         if (call != null) {
             val word = getString(if (call == BeloteCall.BELOTE) R.string.bubble_belote else R.string.bubble_rebelote)
             bubbles[seat] = word
-            eventMessage = getString(R.string.msg_belote, texts.name(seat), word)
+            eventMessage = if (seat == Seat.SOUTH) getString(R.string.msg_belote_you, word) else getString(R.string.msg_belote, texts.name(seat), word)
         }
     }
 

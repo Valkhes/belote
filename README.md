@@ -13,7 +13,7 @@ large cards, one instruction at a time, no account, no network, no ads.
 
 ## Rules implemented
 
-Classic belote with the turned-up card: two bidding rounds (the turned card's suit, then any other
+Classic belote with the turned-up card, played clockwise (as the player asked): two bidding rounds (the turned card's suit, then any other
 suit), follow suit, trump when unable to follow unless the partner leads the trick, always go
 higher in trumps when possible. Belote-rebelote (20), last trick (10), capot (250). The taker's
 side must score at least as much as each other side, otherwise it is "dedans" and its card points

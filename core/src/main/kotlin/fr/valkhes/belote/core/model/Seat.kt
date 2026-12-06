@@ -4,17 +4,18 @@ package fr.valkhes.belote.core.model
 enum class Seat { SOUTH, EAST, NORTH, WEST }
 
 /**
- * Who plays, in playing order (the game turns to the right, as in France), and who plays with whom.
+ * Who plays, in playing order, and who plays with whom. The game turns clockwise, as the player
+ * asked: from the human (bottom) to the left, the top, then the right.
  *
  * Scores are kept per "side": a team of two partners at four players, each player at three.
  * A side is named after one of its seats (SOUTH for the human's side).
  */
 enum class Mode(val seats: List<Seat>) {
     /** Classic belote: two teams, SOUTH and NORTH against EAST and WEST. */
-    FOUR(listOf(Seat.SOUTH, Seat.EAST, Seat.NORTH, Seat.WEST)),
+    FOUR(listOf(Seat.SOUTH, Seat.WEST, Seat.NORTH, Seat.EAST)),
 
-    /** Three players, each for themselves, sitting SOUTH, EAST and WEST. 8 cards stay aside. */
-    THREE(listOf(Seat.SOUTH, Seat.EAST, Seat.WEST));
+    /** Three players, each for themselves, sitting SOUTH, WEST and EAST. 8 cards stay aside. */
+    THREE(listOf(Seat.SOUTH, Seat.WEST, Seat.EAST));
 
     val size: Int get() = seats.size
 

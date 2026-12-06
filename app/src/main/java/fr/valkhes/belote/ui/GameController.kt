@@ -14,6 +14,7 @@ import fr.valkhes.belote.core.model.Seat
 import fr.valkhes.belote.core.model.Suit
 import fr.valkhes.belote.core.rules.Trick
 import fr.valkhes.belote.data.GameStorage
+import kotlin.random.Random
 
 /**
  * Runs the game: lets the computer players bid and play at a calm pace, waits for the human,
@@ -175,7 +176,8 @@ class GameController(private val storage: GameStorage, private val listener: Lis
     private fun scheduleComputer(seat: Seat) {
         thinkingSeat = seat
         listener.onStateChanged()
-        val delay = if (match.round.isBidding) BID_DELAY_MS else PLAY_DELAY_MS
+        // Like a person thinking: never instant, never the same time twice.
+        val delay = (if (match.round.isBidding) BID_DELAY_MS else PLAY_DELAY_MS) + Random.nextLong(THINK_JITTER_MS)
         handler.postDelayed({
             thinkingSeat = null
             val round = match.round
@@ -219,9 +221,12 @@ class GameController(private val storage: GameStorage, private val listener: Lis
     }
 
     private companion object {
-        const val BID_DELAY_MS = 1100L
-        const val PLAY_DELAY_MS = 1000L
-        const val TRICK_PAUSE_MS = 2200L
+        // Slow on purpose: the player follows every card. The table animates each card laid
+        // (TableView.FLY_MS) and the trick taken away (TableView.COLLECT_MS) within these times.
+        const val BID_DELAY_MS = 1600L
+        const val PLAY_DELAY_MS = 1700L
+        const val THINK_JITTER_MS = 900L
+        const val TRICK_PAUSE_MS = 4500L
         const val REDEAL_DELAY_MS = 2500L
     }
 }

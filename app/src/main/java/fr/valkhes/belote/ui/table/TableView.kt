@@ -429,6 +429,16 @@ class TableView(context: Context) : View(context) {
         return rect.left + handStep.coerceAtMost(handCardW) * 0.4f to rect.top + handCardH * 0.4f
     }
 
+    /**
+     * Vertical centre for a banner of [bannerHeight] that covers no card already played:
+     * below the side cards, over the empty South spot, without going under the hand.
+     */
+    fun yourTurnCenterY(bannerHeight: Float): Float {
+        val sideCardsBottom = playArea.centerY() + trickH * 0.62f
+        val ideal = sideCardsBottom + bannerHeight / 2
+        return min(ideal, handTop - bannerHeight / 2)
+    }
+
     internal fun tableCenter(): Pair<Float, Float> = playArea.centerX() to playArea.centerY()
 
     private companion object {

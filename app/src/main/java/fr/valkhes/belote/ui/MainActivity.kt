@@ -54,6 +54,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
     private lateinit var banner: TurnBanner
     private lateinit var trumpBadge: TrumpBadge
     private var actionKey = ""
+    private var announcedTurn = ""
     private var isTablet = false
 
     /** What just happened (a bid, a trick won...), shown above the instruction. */
@@ -121,7 +122,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         banner = TurnBanner(this)
         val tableFrame = FrameLayout(this)
         tableFrame.addView(table, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        // Only announces the trump, when the middle of the table is still empty.
+        // Announces the trump (middle of the empty table) and the player's turn (just above her hand).
         tableFrame.addView(banner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
 
         scoreRow = LinearLayout(this).apply {
@@ -190,6 +191,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         renderActions(match)
         messageText.text = message(match)
         styleMessage()
+        announceTurnIfNeeded(match)
     }
 
     private fun renderScores(match: Match) {
@@ -322,6 +324,24 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         )
     }
 
+    /** Pops "À vous !" once per turn, on the empty spot where her card will go. */
+    private fun announceTurnIfNeeded(match: Match) {
+        if (!controller.isHumanTurn) return
+        val round = match.round
+        val key = "${match.roundsPlayed}-${round.dealer}-${round.bids.size}-${round.tricks.size}-${round.phase}"
+        if (key == announcedTurn) return
+        announcedTurn = key
+        banner.show(getString(R.string.banner_your_turn_short), BANNER_HUMAN)
+        // After layout, so the table knows its size even on the very first turn.
+        table.post { placeBanner() }
+    }
+
+    /** Centres the banner just under the side cards, where nothing lies yet on her turn. */
+    private fun placeBanner() {
+        banner.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        banner.translationY = table.yourTurnCenterY(banner.measuredHeight.toFloat()) - table.height / 2f
+    }
+
     // ---------------------------------------------------------------- Player actions
 
     private fun onBid(suit: Suit?) {
@@ -408,6 +428,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         eventMessage = ""
         noteMessage = null
         bubbles.clear()
+        announcedTurn = ""
     }
 
     // ---------------------------------------------------------------- TableView.Listener
@@ -484,6 +505,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
             } else {
                 getString(R.string.msg_takes, texts.name(seat), texts.suitInSentence(suit))
             }
+            banner.translationY = 0f
             banner.show(getString(R.string.banner_trump, texts.suit(suit)), BANNER_TRUMP)
         }
         noteMessage = null
@@ -572,6 +594,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
 
     private companion object {
         val YOUR_TURN_BACKGROUND = Color.parseColor("#E8F5E9")
+        val BANNER_HUMAN = Color.parseColor("#E62E7D32")
         val BANNER_TRUMP = Color.parseColor("#E6F57C00")
         val GOOD = Color.parseColor("#2E7D32")
     }

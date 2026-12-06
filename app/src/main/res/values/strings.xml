@@ -24,7 +24,6 @@
     <string name="table_taken_by">pris par %1$s</string>
     <string name="target_line">Partie en %1$d points</string>
     <string name="turned_card">Carte retournée</string>
-    <string name="banner_your_turn_short">À vous !</string>
     <string name="banner_trump">Atout : %1$s</string>
     <string name="bubble_pass">Passe</string>
     <string name="bubble_take">Je prends !</string>

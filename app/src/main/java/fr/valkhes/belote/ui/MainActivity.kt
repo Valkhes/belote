@@ -52,8 +52,8 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
     private lateinit var actionArea: LinearLayout
     private lateinit var menuButton: Button
     private lateinit var banner: TurnBanner
+    private lateinit var trumpBadge: TrumpBadge
     private var actionKey = ""
-    private var landscape = false
     private var isTablet = false
 
     /** What just happened (a bid, a trick won...), shown above the instruction. */
@@ -62,7 +62,6 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
     /** A short-lived message replacing the instruction (a rule reminder, a hint). */
     private var noteMessage: String? = null
     private val bubbles = HashMap<Seat, String>()
-    private var announcedTurn = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,18 +112,17 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
 
     private fun dp(value: Float) = Widgets.dp(this, value)
 
+    /** The screen is always in landscape (see the manifest): table on the left, panel on the right. */
     private fun buildLayout() {
-        val config = resources.configuration
-        landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-        isTablet = config.smallestScreenWidthDp >= 600
+        isTablet = resources.configuration.smallestScreenWidthDp >= 600
         actionKey = ""
 
         (table.parent as? ViewGroup)?.removeView(table)
         banner = TurnBanner(this)
         val tableFrame = FrameLayout(this)
         tableFrame.addView(table, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        // At the top of the table, so it never hides the cards in the middle.
-        tableFrame.addView(banner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8f) })
+        // Only announces the trump, when the middle of the table is still empty.
+        tableFrame.addView(banner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
 
         scoreRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -134,49 +132,29 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         messageText = Widgets.text(this, if (isTablet) Widgets.TEXT_LARGE_SP else Widgets.TEXT_NORMAL_SP).apply {
             val pad = dp(10f)
             setPadding(pad, pad / 2, pad, pad / 2)
-            minLines = if (landscape) 4 else 3
+            minLines = if (isTablet) 4 else 3
             setLineSpacing(0f, 1.05f)
             Widgets.setBackground(this, Widgets.rounded(this@MainActivity, Color.WHITE))
         }
-        actionArea = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
+        trumpBadge = TrumpBadge(this)
+        actionArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         menuButton = Widgets.button(this, getString(R.string.action_menu), textSizeSp = buttonTextSize()) { onMenu() }
 
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            isBaselineAligned = false
-        }
-        topRow.addView(scoreRow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        // In the narrow landscape panel, the menu goes below so the scores keep the whole width.
-        if (!landscape) {
-            topRow.addView(menuButton, margins(LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)))
-        }
-
         val root = LinearLayout(this).apply {
-            orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#ECE7DC"))
         }
-        if (landscape) {
-            val panel = verticalPanel()
-            panel.addView(topRow)
-            panel.addView(targetText)
-            panel.addView(messageText, margins(matchWrap()))
-            panel.addView(actionArea, matchWrap())
-            panel.addView(menuButton, margins(matchWrap()))
-            val scroll = ScrollView(this).apply { addView(panel) }
-            val panelWidth = dp(if (isTablet) 340f else 280f)
-            root.addView(tableFrame, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-            root.addView(scroll, LinearLayout.LayoutParams(panelWidth, ViewGroup.LayoutParams.MATCH_PARENT))
-        } else {
-            val top = verticalPanel()
-            top.addView(topRow)
-            top.addView(targetText)
-            top.addView(messageText, margins(matchWrap()))
-            root.addView(top, matchWrap())
-            root.addView(tableFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            val bottom = verticalPanel()
-            bottom.addView(actionArea, matchWrap())
-            root.addView(bottom, matchWrap())
-        }
+        val panel = verticalPanel()
+        panel.addView(scoreRow)
+        panel.addView(targetText)
+        panel.addView(trumpBadge, margins(matchWrap()))
+        panel.addView(messageText, margins(matchWrap()))
+        panel.addView(actionArea, matchWrap())
+        panel.addView(menuButton, margins(matchWrap()))
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val panelWidth = dp(if (isTablet) 340f else 280f)
+        root.addView(tableFrame, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams(panelWidth, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
     }
 
@@ -202,10 +180,16 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         val round = match.round
         renderScores(match)
         targetText.text = getString(R.string.target_line, match.target)
+        val trump = round.trump
+        trumpBadge.show(
+            trump,
+            trump?.let { getString(R.string.banner_trump, texts.suit(it)) } ?: "",
+            round.taker?.let { getString(R.string.table_taken_by, texts.name(it)) } ?: "",
+        )
         table.state = tableState(match)
         renderActions(match)
         messageText.text = message(match)
-        announceTurnIfNeeded(match)
+        styleMessage()
     }
 
     private fun renderScores(match: Match) {
@@ -254,9 +238,6 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
             trick = trick?.let { t -> t.cards.indices.associate { t.seatOf(it) to t.cards[it] } } ?: emptyMap(),
             winningSeat = controller.pausedTrick?.winner(trump),
             turnedCard = if (round.isBidding) round.turnedCard else null,
-            trump = trump,
-            trumpLabel = getString(R.string.table_trump),
-            takerLabel = round.taker?.let { getString(R.string.table_taken_by, texts.name(it)) },
             names = mode.seats.associateWith { texts.name(it) },
             roles = mode.seats.associateWith { texts.role(it, mode) },
             bubbles = HashMap(bubbles),
@@ -307,21 +288,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         hint.isEnabled = controller.isHumanTurn
         buttons.add(hint)
 
-        if (landscape) {
-            buttons.forEach { actionArea.addView(it, margins(matchWrap())) }
-        } else {
-            // Portrait: suit choices on one row, then pass and hint.
-            val rows = if (buttons.size > 3) listOf(buttons.dropLast(2), buttons.takeLast(2)) else listOf(buttons)
-            actionArea.orientation = LinearLayout.VERTICAL
-            for (rowButtons in rows) {
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    isBaselineAligned = false
-                }
-                rowButtons.forEach { row.addView(it, margins(LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))) }
-                actionArea.addView(row, matchWrap())
-            }
-        }
+        buttons.forEach { actionArea.addView(it, margins(matchWrap())) }
     }
 
     private fun message(match: Match): String {
@@ -342,14 +309,17 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         return listOf(eventMessage, instruction).filter { it.isNotEmpty() }.joinToString("\n")
     }
 
-    /** Pops "À vous de jouer !" once per turn of the human. */
-    private fun announceTurnIfNeeded(match: Match) {
-        if (!controller.isHumanTurn) return
-        val round = match.round
-        val key = "${match.roundsPlayed}-${round.dealer}-${round.bids.size}-${round.tricks.size}-${round.phase}"
-        if (key == announcedTurn) return
-        announcedTurn = key
-        banner.show(getString(R.string.banner_your_turn_short), BANNER_HUMAN)
+    /** The message box turns green while the player has something to do. */
+    private fun styleMessage() {
+        val yourTurn = controller.isHumanTurn
+        Widgets.setBackground(
+            messageText,
+            Widgets.rounded(
+                this,
+                if (yourTurn) YOUR_TURN_BACKGROUND else Color.WHITE,
+                if (yourTurn) GOOD else Color.parseColor("#78909C"),
+            ),
+        )
     }
 
     // ---------------------------------------------------------------- Player actions
@@ -438,7 +408,6 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         eventMessage = ""
         noteMessage = null
         bubbles.clear()
-        announcedTurn = ""
     }
 
     // ---------------------------------------------------------------- TableView.Listener
@@ -602,7 +571,7 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
     }
 
     private companion object {
-        val BANNER_HUMAN = Color.parseColor("#E62E7D32")
+        val YOUR_TURN_BACKGROUND = Color.parseColor("#E8F5E9")
         val BANNER_TRUMP = Color.parseColor("#E6F57C00")
         val GOOD = Color.parseColor("#2E7D32")
     }

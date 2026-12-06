@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
@@ -32,9 +34,6 @@ class TableState(
     val winningSeat: Seat?,
     /** The turned-up card, shown in the middle while bidding; null otherwise. */
     val turnedCard: Card?,
-    val trump: Suit?,
-    val trumpLabel: String?,
-    val takerLabel: String?,
     val names: Map<Seat, String>,
     val roles: Map<Seat, String?>,
     val bubbles: Map<Seat, String>,
@@ -46,9 +45,10 @@ class TableState(
 )
 
 /**
- * The card table: the other players around it, the cards played in the middle, and the human's
- * hand at the bottom. A card is played by touching it twice, or by dragging it onto the table:
- * while dragged over the table, it shows already laid in its place, faded.
+ * The card table, in landscape: the other players hold their cards in a fan at the edges, the
+ * cards played lie in the framed middle, and the human's hand is at the bottom. A card is played
+ * by touching it twice, or by dragging it onto the table: while dragged over the table, it shows
+ * already laid in its place, faded.
  */
 class TableView(context: Context) : View(context) {
 
@@ -83,6 +83,7 @@ class TableView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val felt = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -98,9 +99,13 @@ class TableView(context: Context) : View(context) {
     private var handTop = 0f
     private var trickW = 0f
     private var trickH = 0f
-    private var centerX = 0f
-    private var centerY = 0f
+    private var backW = 0f
+    private var backH = 0f
     private var labelText = 0f
+    private var plateW = 0f
+    private var plateH = 0f
+    /** The framed middle of the table, where the cards are played. */
+    private val playArea = RectF()
 
     // Touch.
     private var downX = 0f
@@ -115,27 +120,34 @@ class TableView(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         val pad = 8 * density
-        val availableWidth = w - 2 * pad
-        labelText = (if (isTablet) 22f else 16f) * density
+        labelText = (if (isTablet) 20f else 15f) * density
+        plateW = labelText * 6f
+        plateH = labelText * 3.2f
+
         // The hand: as big as possible, 8 overlapping cards across, at most ~30% of the height.
+        val availableWidth = w - 2 * pad
         handCardW = min(min(availableWidth / (1 + 7 * HAND_OVERLAP), h * 0.3f / CARD_RATIO), MAX_CARD_DP * density)
         handCardH = handCardW * CARD_RATIO
         handStep = min(handCardW * 1.06f, (availableWidth - handCardW) / 7)
         handTop = h - pad - handCardH
 
-        // The trick: four cards in a cross in the middle, below the top player's label.
-        val top = labelBoxHeight() + pad
-        val bottom = handTop - handCardH * RAISE - pad
-        val sideLabel = labelBoxWidth() + pad
-        trickH = min(handCardH * 0.95f, (bottom - top) / 2.2f)
-        trickW = min(trickH / CARD_RATIO, (w - 2 * sideLabel) / 3.6f)
+        // The other players' cards: small backs in a fan, partly off the edge.
+        backW = max(handCardW * 0.5f, 26 * density)
+        backH = backW * CARD_RATIO
+        val edge = max(fanDepth(), plateW) + 2 * pad
+        playArea.set(edge, max(fanDepth(), plateH) + pad, w - edge, handTop - handCardH * RAISE - pad)
+
+        trickH = min(handCardH * 0.95f, playArea.height() / 2.25f)
+        trickW = min(trickH / CARD_RATIO, playArea.width() / 3.7f)
         trickH = trickW * CARD_RATIO
-        centerX = w / 2f
-        centerY = (top + bottom) / 2
+        felt.shader = RadialGradient(
+            w / 2f, h * 0.45f, max(w, h) * 0.75f,
+            intArrayOf(FELT_LIGHT, FELT_DARK), null, Shader.TileMode.CLAMP,
+        )
     }
 
-    private fun labelBoxHeight(): Float = labelText * 3.4f
-    private fun labelBoxWidth(): Float = labelText * 6.2f
+    /** How far a fan of backs reaches in from the edge of the screen. */
+    private fun fanDepth(): Float = backH * 0.8f
 
     private fun handCardLeft(index: Int, count: Int): Float {
         val total = handCardW + handStep * (count - 1)
@@ -148,15 +160,18 @@ class TableView(context: Context) : View(context) {
         out.set(left, handTop - raise, left + handCardW, handTop - raise + handCardH)
     }
 
-    /** Where the card played by [seat] lies on the table. */
-    private fun trickSlot(seat: Seat, out: RectF) {
-        val (cx, cy) = when (seat) {
-            Seat.SOUTH -> centerX to centerY + trickH * 0.55f
-            Seat.NORTH -> centerX to centerY - trickH * 0.55f
-            Seat.WEST -> centerX - trickW * 1.15f to centerY
-            Seat.EAST -> centerX + trickW * 1.15f to centerY
+    /** Where the card played by [seat] lies on the table, and its slight tilt. */
+    private fun trickSlot(seat: Seat, out: RectF): Float {
+        val cx = playArea.centerX()
+        val cy = playArea.centerY()
+        val (x, y, tilt) = when (seat) {
+            Seat.SOUTH -> Triple(cx, cy + trickH * 0.55f, -3f)
+            Seat.NORTH -> Triple(cx, cy - trickH * 0.55f, 2f)
+            Seat.WEST -> Triple(cx - trickW * 1.15f, cy, 5f)
+            Seat.EAST -> Triple(cx + trickW * 1.15f, cy, -5f)
         }
-        out.set(cx - trickW / 2, cy - trickH / 2, cx + trickW / 2, cy + trickH / 2)
+        out.set(x - trickW / 2, y - trickH / 2, x + trickW / 2, y + trickH / 2)
+        return tilt
     }
 
     // ---------------------------------------------------------------- Drawing
@@ -164,87 +179,98 @@ class TableView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val s = state ?: return
-        canvas.drawColor(FELT)
-        drawTrumpInfo(canvas, s)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), felt)
+        drawPlayArea(canvas)
         for (seat in s.mode.seats) if (seat != Seat.SOUTH) drawSeat(canvas, s, seat)
         drawMiddle(canvas, s)
         drawHand(canvas, s)
-        drawDrag(canvas, s)
+        drawDrag(canvas)
     }
 
-    private fun drawTrumpInfo(canvas: Canvas, s: TableState) {
-        val trump = s.trump ?: return
-        val pad = 8 * density
-        val radius = labelText * 1.15f
-        val boxW = labelBoxWidth() * 0.95f
-        rect.set(pad, pad, pad + boxW, pad + labelText * 5.4f)
-        fill.color = PANEL
-        canvas.drawRoundRect(rect, 12 * density, 12 * density, fill)
-        text(canvas, s.trumpLabel ?: "", rect.centerX(), rect.top + labelText * 0.85f, labelText, Color.WHITE)
-        fill.color = Color.WHITE
-        val symbolY = rect.top + labelText * 2.75f
-        canvas.drawCircle(rect.centerX(), symbolY, radius, fill)
-        painter.drawSuit(canvas, trump, rect.centerX(), symbolY, radius * 1.3f, if (trump.isRed) CardPainter.RED else CardPainter.BLACK)
-        s.takerLabel?.let { text(canvas, it, rect.centerX(), rect.bottom - labelText * 0.7f, labelText * 0.75f, Color.WHITE) }
-    }
-
-    private fun seatAnchor(seat: Seat): Pair<Float, Float> {
-        val pad = 8 * density
-        return when (seat) {
-            Seat.NORTH -> centerX to pad + labelBoxHeight() / 2
-            Seat.WEST -> pad + labelBoxWidth() / 2 to centerY
-            Seat.EAST -> width - pad - labelBoxWidth() / 2 to centerY
-            Seat.SOUTH -> centerX to handTop
-        }
+    /** A darker framed zone with a double line and a suit in each corner. */
+    private fun drawPlayArea(canvas: Canvas) {
+        val radius = 18 * density
+        fill.color = AREA
+        canvas.drawRoundRect(playArea, radius, radius, fill)
+        stroke.color = AREA_LINE
+        stroke.strokeWidth = 2 * density
+        canvas.drawRoundRect(playArea, radius, radius, stroke)
+        rect.set(playArea)
+        val inset = 6 * density
+        rect.inset(inset, inset)
+        stroke.strokeWidth = 1 * density
+        canvas.drawRoundRect(rect, radius - inset, radius - inset, stroke)
+        val size = labelText * 1.3f
+        val margin = inset + size * 0.9f
+        val corners = listOf(
+            Suit.CLUBS to (playArea.left + margin to playArea.top + margin),
+            Suit.DIAMONDS to (playArea.right - margin to playArea.top + margin),
+            Suit.HEARTS to (playArea.left + margin to playArea.bottom - margin),
+            Suit.SPADES to (playArea.right - margin to playArea.bottom - margin),
+        )
+        for ((suit, at) in corners) painter.drawSuit(canvas, suit, at.first, at.second, size, AREA_SUIT)
     }
 
     private fun drawSeat(canvas: Canvas, s: TableState, seat: Seat) {
-        val (cx, cy) = seatAnchor(seat)
-        val boxW = labelBoxWidth()
-        val boxH = labelBoxHeight()
-        rect.set(cx - boxW / 2, cy - boxH / 2, cx + boxW / 2, cy + boxH / 2)
-        val active = s.activeSeat == seat
-        fill.color = if (active) ACTIVE else PANEL
-        canvas.drawRoundRect(rect, 12 * density, 12 * density, fill)
-        if (active) {
-            stroke.color = Color.WHITE
-            stroke.strokeWidth = 3 * density
-            canvas.drawRoundRect(rect, 12 * density, 12 * density, stroke)
-        }
-        val label = RectF(rect)
-        text(canvas, s.names[seat] ?: "", label.centerX(), label.top + labelText * 1.15f, labelText, Color.WHITE)
-        s.roles[seat]?.let { text(canvas, it, label.centerX(), label.top + labelText * 2.0f, labelText * 0.7f, ROLE_TEXT) }
-        if (seat == s.dealer) text(canvas, s.dealerLabel, label.centerX(), label.bottom - labelText * 0.4f, labelText * 0.65f, DEALER_TEXT)
-
-        // Their cards, face down, next to the label.
         val count = s.handCounts[seat] ?: 0
-        val backW = labelText * 1.3f
-        val backH = backW * CARD_RATIO
-        val step = backW * 0.35f
-        val fanW = backW + step * max(0, count - 1)
-        val (fx, fy) = when (seat) {
-            Seat.NORTH -> label.right + 8 * density to label.centerY() - backH / 2
-            else -> label.centerX() - fanW / 2 to label.bottom + 6 * density
+        val pad = 8 * density
+        // The fan of backs, held from the edge, pointing to the middle.
+        val (pivotX, pivotY, rotation) = when (seat) {
+            Seat.NORTH -> Triple(width / 2f, -FAN_RADIUS * backH + fanDepth() - backH, 180f)
+            Seat.WEST -> Triple(-FAN_RADIUS * backH + fanDepth() - backH, playArea.centerY(), 90f)
+            else -> Triple(width + FAN_RADIUS * backH - fanDepth() + backH, playArea.centerY(), -90f)
         }
+        canvas.save()
+        canvas.translate(pivotX, pivotY)
+        canvas.rotate(rotation)
         for (i in 0 until count) {
-            rect.set(fx + i * step, fy, fx + i * step + backW, fy + backH)
+            canvas.save()
+            canvas.rotate((i - (count - 1) / 2f) * FAN_STEP_DEGREES)
+            val r = FAN_RADIUS * backH
+            rect.set(-backW / 2, -r - backH, backW / 2, -r)
             painter.drawBack(canvas, rect)
+            canvas.restore()
         }
+        canvas.restore()
 
-        s.bubbles[seat]?.let { drawBubble(canvas, it, seat, label) }
+        // The name plate, over the base of the fan.
+        val (cx, cy) = when (seat) {
+            Seat.NORTH -> width / 2f to pad + plateH / 2
+            Seat.WEST -> pad + plateW / 2 to playArea.centerY() + backH * 0.9f
+            else -> width - pad - plateW / 2 to playArea.centerY() + backH * 0.9f
+        }
+        rect.set(cx - plateW / 2, cy - plateH / 2, cx + plateW / 2, cy + plateH / 2)
+        val active = s.activeSeat == seat
+        val radius = plateH / 2
+        fill.color = if (active) ACTIVE else PLATE
+        canvas.drawRoundRect(rect, radius, radius, fill)
+        stroke.color = if (active) Color.WHITE else PLATE_EDGE
+        stroke.strokeWidth = (if (active) 3f else 1.5f) * density
+        canvas.drawRoundRect(rect, radius, radius, stroke)
+        val plate = RectF(rect)
+        val role = s.roles[seat]
+        val dealer = seat == s.dealer
+        val nameY = plate.top + plateH * (if (role != null || dealer) 0.36f else 0.5f)
+        text(canvas, s.names[seat] ?: "", plate.centerX(), nameY, labelText, Color.WHITE)
+        val second = listOfNotNull(role, if (dealer) s.dealerLabel else null).joinToString(" · ")
+        if (second.isNotEmpty()) text(canvas, second, plate.centerX(), plate.top + plateH * 0.72f, labelText * 0.68f, ROLE_TEXT)
+
+        s.bubbles[seat]?.let { drawBubble(canvas, it, seat, plate) }
     }
 
-    /** A speech bubble ("Passe", "Belote !") beside a player's label. */
-    private fun drawBubble(canvas: Canvas, message: String, seat: Seat, label: RectF) {
+    /** A speech bubble ("Passe", "Belote !") beside a player's name. */
+    private fun drawBubble(canvas: Canvas, message: String, seat: Seat, plate: RectF) {
         val size = labelText * 1.05f
         textPaint.textSize = size
         val w = textPaint.measureText(message) + size * 1.2f
         val h = size * 1.9f
+        val gap = 6 * density
         val (bx, by) = when (seat) {
-            Seat.NORTH -> label.left - 8 * density - w to label.centerY() - h / 2
-            Seat.WEST -> label.left to label.top - h - 6 * density
-            Seat.EAST -> label.right - w to label.top - h - 6 * density
-            Seat.SOUTH -> centerX - w / 2 to handTop - h - 8 * density
+            Seat.NORTH -> plate.right + gap to plate.centerY() - h / 2
+            Seat.WEST -> plate.left to plate.bottom + gap
+            Seat.EAST -> plate.right - w to plate.bottom + gap
+            // Bottom-left of the play area, away from where the human's card lands.
+            Seat.SOUTH -> playArea.left + gap * 2 to playArea.bottom - h - gap * 2
         }
         rect.set(bx, by, bx + w, by + h)
         fill.color = BUBBLE
@@ -258,13 +284,18 @@ class TableView(context: Context) : View(context) {
     private fun drawMiddle(canvas: Canvas, s: TableState) {
         val turned = s.turnedCard
         if (turned != null) {
-            rect.set(centerX - trickW * 0.6f, centerY - trickH * 0.6f, centerX + trickW * 0.6f, centerY + trickH * 0.6f)
+            val cx = playArea.centerX()
+            val cy = playArea.centerY() - labelText * 0.6f
+            rect.set(cx - trickW * 0.6f, cy - trickH * 0.6f, cx + trickW * 0.6f, cy + trickH * 0.6f)
             painter.drawFace(canvas, turned, rect, highlight = true)
-            text(canvas, s.turnedLabel, centerX, rect.bottom + labelText * 1.2f, labelText, Color.WHITE)
+            text(canvas, s.turnedLabel, cx, rect.bottom + labelText * 1.0f, labelText, Color.WHITE)
         }
         for ((seat, card) in s.trick) {
-            trickSlot(seat, rect)
+            val tilt = trickSlot(seat, rect)
+            canvas.save()
+            canvas.rotate(tilt, rect.centerX(), rect.centerY())
             painter.drawFace(canvas, card, rect, highlight = seat == s.winningSeat)
+            canvas.restore()
         }
         s.bubbles[Seat.SOUTH]?.let { drawBubble(canvas, it, Seat.SOUTH, rect) }
     }
@@ -278,12 +309,13 @@ class TableView(context: Context) : View(context) {
         }
     }
 
-    private fun drawDrag(canvas: Canvas, s: TableState) {
+    private fun drawDrag(canvas: Canvas) {
         val card = dragCard ?: return
         if (isOverTable()) {
             // Shown already laid in its place on the table, faded, until released.
-            trickSlot(Seat.SOUTH, rect)
-            val layer = canvas.saveLayerAlpha(rect.left - 10, rect.top - 10, rect.right + 10, rect.bottom + 10, GHOST_ALPHA)
+            val tilt = trickSlot(Seat.SOUTH, rect)
+            val layer = canvas.saveLayerAlpha(rect.left - trickW, rect.top - trickW, rect.right + trickW, rect.bottom + trickW, GHOST_ALPHA)
+            canvas.rotate(tilt, rect.centerX(), rect.centerY())
             painter.drawFace(canvas, card, rect, highlight = true)
             canvas.restoreToCount(layer)
             return
@@ -390,15 +422,14 @@ class TableView(context: Context) : View(context) {
 
     // ---------------------------------------------------------------- Test hooks
 
-    /** Centre of the human's card on screen, for UI tests. */
+    /** A point on the human's card that is never covered by the next card, for UI tests. */
     internal fun handCardCenter(card: Card): Pair<Float, Float> {
         val cards = state!!.hand
         handCardRect(cards.indexOf(card), cards.size, card, rect)
-        // The left part of a card is always visible, even when cards overlap.
         return rect.left + handStep.coerceAtMost(handCardW) * 0.4f to rect.top + handCardH * 0.4f
     }
 
-    internal fun tableCenter(): Pair<Float, Float> = centerX to centerY
+    internal fun tableCenter(): Pair<Float, Float> = playArea.centerX() to playArea.centerY()
 
     private companion object {
         const val CARD_RATIO = 1.45f
@@ -408,11 +439,18 @@ class TableView(context: Context) : View(context) {
         /** How far a selected card rises, relative to its height. */
         const val RAISE = 0.22f
         const val GHOST_ALPHA = 200
-        val FELT = Color.parseColor("#2E7D32")
-        val PANEL = Color.parseColor("#CC1B3A1D")
+        /** Distance from a fan's pivot to its cards, in card heights. */
+        const val FAN_RADIUS = 1.2f
+        const val FAN_STEP_DEGREES = 7f
+        val FELT_LIGHT = Color.parseColor("#3C9150")
+        val FELT_DARK = Color.parseColor("#1E5A2C")
+        val AREA = Color.parseColor("#33000000")
+        val AREA_LINE = Color.parseColor("#80C8E6C9")
+        val AREA_SUIT = Color.parseColor("#40C8E6C9")
+        val PLATE = Color.parseColor("#E61B3A1D")
+        val PLATE_EDGE = Color.parseColor("#80C8E6C9")
         val ACTIVE = Color.parseColor("#F57C00")
         val ROLE_TEXT = Color.parseColor("#C8E6C9")
-        val DEALER_TEXT = Color.parseColor("#FFE082")
         val BUBBLE = Color.parseColor("#FFFDE7")
         val BUBBLE_EDGE = Color.parseColor("#F9A825")
         val BUBBLE_TEXT = Color.parseColor("#3E2723")

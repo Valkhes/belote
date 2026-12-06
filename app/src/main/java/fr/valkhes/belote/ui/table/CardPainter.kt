@@ -65,11 +65,22 @@ class CardPainter {
         rect.inset(w * 0.08f, w * 0.08f)
         fill.color = BACK
         canvas.drawRoundRect(rect, radius * 0.6f, radius * 0.6f, fill)
+        // A simple diamond lattice inside a thin frame.
+        canvas.save()
+        canvas.clipRect(rect)
         stroke.color = BACK_LINES
+        stroke.strokeWidth = w * 0.025f
+        val step = w * 0.2f
+        var d = -rect.height()
+        while (d < rect.width() + rect.height()) {
+            canvas.drawLine(rect.left + d, rect.top, rect.left + d + rect.height(), rect.bottom, stroke)
+            canvas.drawLine(rect.left + d, rect.bottom, rect.left + d + rect.height(), rect.top, stroke)
+            d += step
+        }
+        canvas.restore()
+        stroke.color = Color.WHITE
         stroke.strokeWidth = w * 0.03f
-        val inner = RectF(rect)
-        inner.inset(w * 0.1f, w * 0.1f)
-        canvas.drawRoundRect(inner, radius * 0.4f, radius * 0.4f, stroke)
+        canvas.drawRoundRect(rect, radius * 0.6f, radius * 0.6f, stroke)
         stroke.color = EDGE
         stroke.strokeWidth = w * 0.02f
         canvas.drawRoundRect(bounds, radius, radius, stroke)
@@ -138,8 +149,8 @@ class CardPainter {
         val HIGHLIGHT = Color.parseColor("#F57C00")
         private val EDGE = Color.parseColor("#90A4AE")
         private val DIM = Color.parseColor("#99000000")
-        private val BACK = Color.parseColor("#1565C0")
-        private val BACK_LINES = Color.parseColor("#90CAF9")
+        private val BACK = Color.parseColor("#9B2335")
+        private val BACK_LINES = Color.parseColor("#C75B6B")
 
         fun rankLabel(rank: Rank): String = when (rank) {
             Rank.SEVEN -> "7"

@@ -41,12 +41,12 @@ class MainActivityUiTest {
     fun tabletLandscapeFourPlayers() = playOneDeal("tablet-4", Mode.FOUR)
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
-    fun phonePortraitFourPlayers() = playOneDeal("phone-4", Mode.FOUR)
+    @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun smallPhoneLandscapeFourPlayers() = playOneDeal("small-phone-4", Mode.FOUR)
 
     @Test
-    @Config(qualifiers = "w800dp-h1280dp-port-mdpi")
-    fun tabletPortraitThreePlayers() = playOneDeal("tablet-portrait-3", Mode.THREE)
+    @Config(qualifiers = "w1024dp-h600dp-land-mdpi")
+    fun smallTabletThreePlayers() = playOneDeal("small-tablet-3", Mode.THREE)
 
     @Test
     @Config(qualifiers = "w915dp-h412dp-land-xxhdpi")

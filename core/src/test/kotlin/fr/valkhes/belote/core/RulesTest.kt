@@ -89,6 +89,22 @@ class RulesTest {
     }
 
     @Test
+    fun mustGoHigherOnTrumpEvenOverThePartner() {
+        val hand = listOf(c(Rank.SEVEN, trump), c(Rank.JACK, trump), c(Rank.ACE, Suit.SPADES))
+        // NORTH (partner) leads the nine of trump, EAST plays the eight: SOUTH must still go higher.
+        val t = Trick(Mode.FOUR, Seat.NORTH, listOf(c(Rank.NINE, trump), c(Rank.EIGHT, trump)))
+        assertEquals(listOf(c(Rank.JACK, trump)), PlayRules.legalCards(hand, t, trump))
+        assertEquals(Constraint.MUST_OVERTRUMP, PlayRules.constraint(c(Rank.SEVEN, trump), hand, t, trump))
+    }
+
+    @Test
+    fun followTrumpWhenUnableToGoHigher() {
+        val hand = listOf(c(Rank.SEVEN, trump), c(Rank.ACE, Suit.SPADES))
+        val t = trick(c(Rank.JACK, trump))
+        assertEquals(listOf(c(Rank.SEVEN, trump)), PlayRules.legalCards(hand, t, trump))
+    }
+
+    @Test
     fun trumpBeatsHigherPlainCard() {
         val t = trick(c(Rank.ACE, Suit.CLUBS), c(Rank.SEVEN, trump), c(Rank.TEN, Suit.CLUBS))
         assertEquals(1, t.winningIndex(trump))

@@ -49,6 +49,10 @@ class TableState(
     val trump: Suit? = null,
     /** Who took: the trump is drawn beside their name. */
     val taker: Seat? = null,
+    /** The previous trick, in playing order, left beside whoever won it; empty if none. */
+    val lastTrick: List<Card> = emptyList(),
+    val lastWinner: Seat? = null,
+    val lastWinningCard: Card? = null,
     val trumpLabel: String = "",
 )
 
@@ -99,6 +103,7 @@ class TableView(context: Context) : View(context) {
         typeface = Typeface.DEFAULT_BOLD
     }
     private val rect = RectF()
+    private val pileRect = RectF()
     private val isTablet = resources.configuration.smallestScreenWidthDp >= 600
 
     // Layout, computed in onSizeChanged.
@@ -253,7 +258,7 @@ class TableView(context: Context) : View(context) {
         canvas.restoreToCount(layer)
     }
 
-    /** The trick just won slides to its winner and fades away. */
+    /** The trick just won slides beside its winner, where it stays until the next one. */
     private fun drawCollected(canvas: Canvas) {
         val winner = collectedBy ?: return
         val t = (now() - collectStart) / COLLECT_MS.toFloat()
@@ -263,12 +268,12 @@ class TableView(context: Context) : View(context) {
             return
         }
         val k = glide.getInterpolation(t)
-        val (wx, wy) = seatPoint(winner)
-        val target = RectF(wx - trickW * 0.3f, wy - trickH * 0.3f, wx + trickW * 0.3f, wy + trickH * 0.3f)
+        var index = 0
         for ((seat, card) in collected) {
             val tilt = trickSlot(seat, rect)
-            // Drawn from the winner back to the slot: the cards straighten as they leave.
-            drawFlying(canvas, card, target, RectF(rect), tilt, 1 - k, (255 * (1 - k * k)).toInt().coerceIn(0, 255))
+            pileCardRect(winner, index++, pileRect)
+            // Drawn from the pile back to the slot: the cards straighten as they leave.
+            drawFlying(canvas, card, RectF(pileRect), RectF(rect), tilt, 1 - k)
         }
         postInvalidateOnAnimation()
     }
@@ -359,12 +364,7 @@ class TableView(context: Context) : View(context) {
         canvas.restore()
 
         // The name plate, over the base of the fan.
-        val (cx, cy) = when (seat) {
-            Seat.NORTH -> width / 2f to pad + plateH / 2
-            Seat.WEST -> pad + plateW / 2 to playArea.centerY() + backH * 0.9f
-            else -> width - pad - plateW / 2 to playArea.centerY() + backH * 0.9f
-        }
-        rect.set(cx - plateW / 2, cy - plateH / 2, cx + plateW / 2, cy + plateH / 2)
+        plateRect(seat, rect)
         val active = s.activeSeat == seat
         val radius = plateH / 2
         fill.color = if (active) ACTIVE else PLATE
@@ -388,22 +388,25 @@ class TableView(context: Context) : View(context) {
         val second = listOfNotNull(role, if (dealer) s.dealerLabel else null).joinToString(" · ")
         if (second.isNotEmpty()) text(canvas, second, plate.centerX(), plate.top + plateH * 0.72f, labelText * 0.68f, ROLE_TEXT)
 
-        s.bubbles[seat]?.let { drawBubble(canvas, it, seat, plate) }
+        drawPile(canvas, s, seat)
+        s.bubbles[seat]?.let { drawBubble(canvas, s, it, seat, plate) }
     }
 
     /** A speech bubble ("Passe", "Belote !") beside a player's name. */
-    private fun drawBubble(canvas: Canvas, message: String, seat: Seat, plate: RectF) {
+    private fun drawBubble(canvas: Canvas, s: TableState, message: String, seat: Seat, plate: RectF) {
         val size = labelText * 1.05f
         textPaint.textSize = size
         val w = textPaint.measureText(message) + size * 1.2f
         val h = size * 1.9f
         val gap = 6 * density
         val (bx, by) = when (seat) {
-            Seat.NORTH -> plate.right + gap to plate.centerY() - h / 2
-            Seat.WEST -> plate.left to plate.bottom + gap
-            Seat.EAST -> plate.right - w to plate.bottom + gap
-            // Bottom-left of the play area, away from where the human's card lands.
-            Seat.SOUTH -> playArea.left + gap * 2 to playArea.bottom - h - gap * 2
+            // Right of the name (and of the last trick won, if there).
+            Seat.NORTH -> (if (s.lastWinner == seat) pileBounds(seat).right else plate.right) + gap to plate.centerY() - h / 2
+            // Above the name, over the fan (the last trick won lies below the name).
+            Seat.WEST -> plate.left to plate.top - gap - h - trumpRoom(s, seat)
+            Seat.EAST -> plate.right - w to plate.top - gap - h - trumpRoom(s, seat)
+            // Bottom-left of the play area, right of the last trick if the human won it.
+            Seat.SOUTH -> (if (s.lastWinner == seat) pileBounds(seat).right else playArea.left + gap) + gap to playArea.bottom - h - gap * 2
         }
         rect.set(bx, by, bx + w, by + h)
         fill.color = BUBBLE
@@ -441,7 +444,77 @@ class TableView(context: Context) : View(context) {
             painter.drawFace(canvas, card, rect, highlight = seat == s.winningSeat)
             canvas.restore()
         }
-        s.bubbles[Seat.SOUTH]?.let { drawBubble(canvas, it, Seat.SOUTH, rect) }
+        drawPile(canvas, s, Seat.SOUTH)
+        s.bubbles[Seat.SOUTH]?.let { drawBubble(canvas, s, it, Seat.SOUTH, rect) }
+    }
+
+    // ---------------------------------------------------------------- Last trick
+
+    /** A player's name plate. */
+    private fun plateRect(seat: Seat, out: RectF) {
+        val pad = 8 * density
+        val (cx, cy) = when (seat) {
+            Seat.NORTH -> width / 2f to pad + plateH / 2
+            Seat.WEST -> pad + plateW / 2 to playArea.centerY() + backH * 0.9f
+            else -> width - pad - plateW / 2 to playArea.centerY() + backH * 0.9f
+        }
+        out.set(cx - plateW / 2, cy - plateH / 2, cx + plateW / 2, cy + plateH / 2)
+    }
+
+    /** Height taken above a side plate by the trump disc, when that player took. */
+    private fun trumpRoom(s: TableState, seat: Seat): Float =
+        if (s.trump != null && s.taker == seat) plateH * 1.1f + 4 * density else 0f
+
+    /** Size of one card of the last trick, small enough for the room beside [seat]. */
+    private fun pileCardHeight(seat: Seat): Float {
+        val gap = 6 * density
+        val wanted = trickH * 0.55f
+        val room = when (seat) {
+            Seat.NORTH -> playArea.top - 2 * gap
+            Seat.WEST, Seat.EAST -> {
+                plateRect(seat, pileRect)
+                handTop - handCardH * RAISE - pileRect.bottom - 2 * gap
+            }
+            Seat.SOUTH -> {
+                trickSlot(Seat.WEST, pileRect)
+                playArea.bottom - pileRect.bottom - 3 * gap
+            }
+        }
+        return max(min(wanted, room), labelText * 1.6f)
+    }
+
+    /** Where the last trick lies beside [seat]: right of the top name, under the side names. */
+    private fun pileBounds(seat: Seat): RectF {
+        val gap = 6 * density
+        val h = pileCardHeight(seat)
+        val w = h / CARD_RATIO
+        val total = w + PILE_STEP * w * 3
+        val out = RectF()
+        plateRect(seat, out)
+        when (seat) {
+            Seat.NORTH -> out.set(out.right + gap, out.centerY() - h / 2, out.right + gap + total, out.centerY() + h / 2)
+            Seat.WEST -> out.set(out.left, out.bottom + gap, out.left + total, out.bottom + gap + h)
+            Seat.EAST -> out.set(out.right - total, out.bottom + gap, out.right, out.bottom + gap + h)
+            Seat.SOUTH -> out.set(playArea.left + gap * 2, playArea.bottom - gap * 2 - h, playArea.left + gap * 2 + total, playArea.bottom - gap * 2)
+        }
+        return out
+    }
+
+    /** The [index]th card of the last trick beside [seat]. */
+    private fun pileCardRect(seat: Seat, index: Int, out: RectF) {
+        val bounds = pileBounds(seat)
+        val w = bounds.height() / CARD_RATIO
+        val left = bounds.left + index * PILE_STEP * w
+        out.set(left, bounds.top, left + w, bounds.bottom)
+    }
+
+    /** The previous trick, small, beside whoever won it, the winning card framed. */
+    private fun drawPile(canvas: Canvas, s: TableState, seat: Seat) {
+        if (s.lastWinner != seat || collectedBy != null) return
+        s.lastTrick.forEachIndexed { i, card ->
+            pileCardRect(seat, i, pileRect)
+            painter.drawFace(canvas, card, pileRect, highlight = card == s.lastWinningCard)
+        }
     }
 
     private fun drawHand(canvas: Canvas, s: TableState) {
@@ -600,6 +673,8 @@ class TableView(context: Context) : View(context) {
         const val FLY_MS = 650L
         /** A won trick sliding to its winner. */
         const val COLLECT_MS = 900L
+        /** Visible share of each card of the last trick, beside its winner. */
+        const val PILE_STEP = 0.45f
         /** Distance from a fan's pivot to its cards, in card heights. */
         const val FAN_RADIUS = 1.2f
         const val FAN_STEP_DEGREES = 7f

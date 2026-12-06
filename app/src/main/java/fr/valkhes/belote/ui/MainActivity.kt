@@ -232,6 +232,8 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         val trump = round.trump
         val trick = controller.visibleTrick
         val humanPlays = controller.isHumanTurn && round.phase == Phase.PLAYING
+        // The trick before the one on the table: it stays beside its winner.
+        val previous = round.tricks.getOrNull(round.tricks.size - if (controller.pausedTrick != null) 2 else 1)
         val shownBubbles = HashMap(bubbles)
         controller.thinkingSeat?.let { shownBubbles[it] = getString(R.string.bubble_thinking) }
         return TableState(
@@ -251,6 +253,9 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
             turnedLabel = getString(R.string.turned_card),
             trump = trump,
             taker = round.taker,
+            lastTrick = previous?.cards ?: emptyList(),
+            lastWinner = previous?.winner(trump),
+            lastWinningCard = previous?.winningCard(trump),
             trumpLabel = getString(R.string.table_trump),
         )
     }

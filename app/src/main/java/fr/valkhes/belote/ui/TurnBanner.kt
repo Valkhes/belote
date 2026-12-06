@@ -33,7 +33,7 @@ class TurnBanner(context: Context) : TextView(context) {
         setPadding(padH, padV, padH, padV)
         isClickable = false
         isFocusable = false
-        maxLines = 1
+        maxLines = 2
     }
 
     fun show(text: String, color: Int, holdMs: Long = DEFAULT_HOLD_MS) {

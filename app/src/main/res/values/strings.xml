@@ -26,6 +26,8 @@
     <string name="turned_card">Carte retournée</string>
     <string name="banner_your_turn_short">À vous !</string>
     <string name="banner_trump">Atout : %1$s</string>
+    <string name="banner_take">%1$s prend !\nAtout : %2$s</string>
+    <string name="banner_take_you">Vous prenez !\nAtout : %1$s</string>
     <string name="bubble_pass">Passe</string>
     <string name="bubble_take">Je prends !</string>
     <string name="bubble_take_suit">%1$s !</string>

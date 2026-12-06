@@ -45,6 +45,11 @@ class TableState(
     val dealer: Seat,
     val dealerLabel: String,
     val turnedLabel: String,
+    /** The trump for the whole deal; null while bidding. */
+    val trump: Suit? = null,
+    /** Who took: the trump is drawn beside their name. */
+    val taker: Seat? = null,
+    val trumpLabel: String = "",
 )
 
 /**
@@ -274,15 +279,15 @@ class TableView(context: Context) : View(context) {
         super.onDraw(canvas)
         val s = state ?: return
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), felt)
-        drawPlayArea(canvas)
+        drawPlayArea(canvas, s)
         for (seat in s.mode.seats) if (seat != Seat.SOUTH) drawSeat(canvas, s, seat)
         drawMiddle(canvas, s)
         drawHand(canvas, s)
         drawDrag(canvas)
     }
 
-    /** A darker framed zone with a double line and a suit in each corner. */
-    private fun drawPlayArea(canvas: Canvas) {
+    /** A darker framed zone with a double line, a suit in each corner, then only the trump. */
+    private fun drawPlayArea(canvas: Canvas, s: TableState) {
         val radius = 18 * density
         fill.color = AREA
         canvas.drawRoundRect(playArea, radius, radius, fill)
@@ -302,7 +307,33 @@ class TableView(context: Context) : View(context) {
             Suit.HEARTS to (playArea.left + margin to playArea.bottom - margin),
             Suit.SPADES to (playArea.right - margin to playArea.bottom - margin),
         )
-        for ((suit, at) in corners) painter.drawSuit(canvas, suit, at.first, at.second, size, AREA_SUIT)
+        val trump = s.trump
+        if (trump == null) {
+            for ((suit, at) in corners) painter.drawSuit(canvas, suit, at.first, at.second, size, AREA_SUIT)
+            return
+        }
+        // The trump is shown beside the name of whoever took (drawSeat); the human has no name
+        // plate, so theirs sits in the bottom-right corner, just above their hand.
+        if (s.taker != Seat.SOUTH) return
+        trickSlot(Seat.EAST, rect)
+        val room = (playArea.bottom - inset * 2 - (rect.bottom + trickW * 0.1f)) / 2
+        val disc = max(min(plateH * 0.55f, room), labelText * 0.9f)
+        val cx = playArea.right - inset * 2 - disc
+        val cy = playArea.bottom - inset * 2 - disc
+        drawTrump(canvas, trump, cx, cy, disc)
+        textPaint.textAlign = Paint.Align.RIGHT
+        text(canvas, s.trumpLabel, cx - disc - inset, cy, labelText * 1.1f, Color.WHITE)
+        textPaint.textAlign = Paint.Align.CENTER
+    }
+
+    /** The trump suit in a white disc ringed in orange. */
+    private fun drawTrump(canvas: Canvas, trump: Suit, cx: Float, cy: Float, radius: Float) {
+        fill.color = Color.WHITE
+        canvas.drawCircle(cx, cy, radius, fill)
+        stroke.color = ACTIVE
+        stroke.strokeWidth = 3 * density
+        canvas.drawCircle(cx, cy, radius, stroke)
+        painter.drawSuit(canvas, trump, cx, cy, radius * 1.2f, if (trump.isRed) CardPainter.RED else CardPainter.BLACK)
     }
 
     private fun drawSeat(canvas: Canvas, s: TableState, seat: Seat) {
@@ -342,6 +373,14 @@ class TableView(context: Context) : View(context) {
         stroke.strokeWidth = (if (active) 3f else 1.5f) * density
         canvas.drawRoundRect(rect, radius, radius, stroke)
         val plate = RectF(rect)
+        val trump = s.trump
+        if (trump != null && s.taker == seat) {
+            // The trump beside the taker's name: left of the top plate, above the side ones.
+            val r = plateH * 0.55f
+            val gap = 4 * density
+            if (seat == Seat.NORTH) drawTrump(canvas, trump, plate.left - gap - r, plate.centerY(), r)
+            else drawTrump(canvas, trump, plate.centerX(), plate.top - gap - r, r)
+        }
         val role = s.roles[seat]
         val dealer = seat == s.dealer
         val nameY = plate.top + plateH * (if (role != null || dealer) 0.36f else 0.5f)

@@ -249,6 +249,9 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
             dealer = round.dealer,
             dealerLabel = getString(R.string.dealer_chip),
             turnedLabel = getString(R.string.turned_card),
+            trump = trump,
+            taker = round.taker,
+            trumpLabel = getString(R.string.table_trump),
         )
     }
 
@@ -508,7 +511,8 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
                 getString(R.string.msg_takes, texts.name(seat), texts.suitInSentence(suit))
             }
             banner.translationY = 0f
-            banner.show(getString(R.string.banner_trump, texts.suit(suit)), BANNER_TRUMP)
+            val announce = if (seat == Seat.SOUTH) getString(R.string.banner_take_you, texts.suit(suit)) else getString(R.string.banner_take, texts.name(seat), texts.suit(suit))
+            banner.show(announce, BANNER_TRUMP, TRUMP_HOLD_MS)
         }
         noteMessage = null
     }
@@ -598,6 +602,8 @@ class MainActivity : Activity(), GameController.Listener, TableView.Listener {
         val YOUR_TURN_BACKGROUND = Color.parseColor("#E8F5E9")
         val BANNER_HUMAN = Color.parseColor("#E62E7D32")
         val BANNER_TRUMP = Color.parseColor("#E6F57C00")
+        /** Matches the pause of the game while the trump is announced (GameController). */
+        const val TRUMP_HOLD_MS = 3000L
         val GOOD = Color.parseColor("#2E7D32")
     }
 }

@@ -64,8 +64,12 @@ class GameController(private val storage: GameStorage, private val listener: Lis
 
     private var roundOverShown = false
 
+    /** Someone just took: the game waits while the trump is announced. */
+    var announcingTrump = false
+        private set
+
     val isHumanTurn: Boolean
-        get() = pausedTrick == null && thinkingSeat == null && !match.isOver && match.round.currentSeat == Seat.SOUTH
+        get() = pausedTrick == null && thinkingSeat == null && !announcingTrump && !match.isOver && match.round.currentSeat == Seat.SOUTH
 
     /** The trick to draw: the paused one, or the one being played. */
     val visibleTrick: Trick? get() = pausedTrick ?: match.round.currentTrick
@@ -98,6 +102,7 @@ class GameController(private val storage: GameStorage, private val listener: Lis
         pausedTrick = null
         thinkingSeat = null
         roundOverShown = false
+        announcingTrump = false
     }
 
     // ---------------------------------------------------------------- Human actions
@@ -106,7 +111,7 @@ class GameController(private val storage: GameStorage, private val listener: Lis
         if (!isHumanTurn || !match.round.isBidding) return
         match.round.bid(Seat.SOUTH, suit)
         listener.onBid(Seat.SOUTH, suit)
-        afterAction()
+        afterBid(suit)
     }
 
     fun humanPlay(card: Card) {
@@ -186,7 +191,7 @@ class GameController(private val storage: GameStorage, private val listener: Lis
                 val suit = bot.bid(round, seat, skill)
                 round.bid(seat, suit)
                 listener.onBid(seat, suit)
-                afterAction()
+                afterBid(suit)
             } else {
                 play(seat, bot.play(round, seat, skill))
             }
@@ -215,6 +220,18 @@ class GameController(private val storage: GameStorage, private val listener: Lis
         proceed()
     }
 
+    /** After a bid: when someone took, leave time to read the trump before playing. */
+    private fun afterBid(suit: Suit?) {
+        if (suit == null) return afterAction()
+        save()
+        announcingTrump = true
+        listener.onStateChanged()
+        handler.postDelayed({
+            announcingTrump = false
+            proceed()
+        }, TRUMP_ANNOUNCE_MS)
+    }
+
     private fun afterAction() {
         save()
         proceed()
@@ -227,6 +244,8 @@ class GameController(private val storage: GameStorage, private val listener: Lis
         const val PLAY_DELAY_MS = 1700L
         const val THINK_JITTER_MS = 900L
         const val TRICK_PAUSE_MS = 4500L
+        /** How long the trump announcement stays before the first card. */
+        const val TRUMP_ANNOUNCE_MS = 3500L
         const val REDEAL_DELAY_MS = 2500L
     }
 }
